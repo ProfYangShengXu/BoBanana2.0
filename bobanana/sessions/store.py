@@ -34,7 +34,13 @@ class SessionStore:
         return self.root / "undo"
 
     def save_meta(self, meta: dict) -> None:
-        self.meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+        try:
+            self.meta_path.write_text(
+                json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
+        except OSError as exc:
+            # A failed meta write must not kill the turn already in progress.
+            log.warning("session meta not saved (%s): %s", self.meta_path, exc)
 
     def load_meta(self) -> dict | None:
         if not self.meta_path.exists():
@@ -48,15 +54,25 @@ class SessionStore:
 
     def append_turn(self, role: str, content: str) -> None:
         line = json.dumps({"role": role, "content": content}, ensure_ascii=False)
-        # Single write(): a crash mid-append can't leave a half-written line behind.
-        with self.turns_path.open("a", encoding="utf-8") as f:
-            f.write(line + "\n")
+        try:
+            # Single write(): a crash mid-append can't leave a half-written line behind.
+            with self.turns_path.open("a", encoding="utf-8") as f:
+                f.write(line + "\n")
+        except OSError as exc:
+            # Losing one history line beats crashing the live session.
+            log.warning("turn not persisted (%s): %s", self.turns_path, exc)
 
     def load_turns(self) -> list[dict]:
         if not self.turns_path.exists():
             return []
+        try:
+            raw = self.turns_path.read_text(encoding="utf-8")
+        except OSError as exc:
+            # Locked/unreadable file: treat as empty history instead of aborting.
+            log.warning("session turns unreadable (%s): %s", self.turns_path, exc)
+            return []
         out: list[dict] = []
-        for line in self.turns_path.read_text(encoding="utf-8").splitlines():
+        for line in raw.splitlines():
             line = line.strip()
             if not line:
                 continue

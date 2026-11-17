@@ -6,6 +6,10 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from ..logging_setup import get_logger
+
+log = get_logger("undo.journal")
+
 
 @dataclass
 class FileSnapshot:
@@ -94,17 +98,29 @@ class TurnJournal:
             return
         self._current.structured_keys = list(self._structured_added)
         path = self.undo_dir / f"{self._current.turn_id}.json"
-        path.write_text(json.dumps(self._current.to_dict(), ensure_ascii=False, indent=2),
-                        encoding="utf-8")
+        try:
+            path.write_text(json.dumps(self._current.to_dict(), ensure_ascii=False, indent=2),
+                            encoding="utf-8")
+        except OSError as exc:
+            # Undo becomes unavailable for this turn; the turn itself is already done.
+            log.warning("undo snapshot not written (%s): %s", path, exc)
         self._current = None
         self._structured_added = []
 
     def load_last(self) -> TurnSnapshot | None:
-        files = sorted(self.undo_dir.glob("*.json"), key=lambda p: p.stat().st_mtime)
+        try:
+            files = sorted(self.undo_dir.glob("*.json"), key=lambda p: p.stat().st_mtime)
+        except OSError:
+            return None
         if not files:
             return None
-        data = json.loads(files[-1].read_text(encoding="utf-8"))
-        return TurnSnapshot.from_dict(data)
+        try:
+            data = json.loads(files[-1].read_text(encoding="utf-8"))
+            return TurnSnapshot.from_dict(data)
+        except (OSError, ValueError, KeyError) as exc:
+            # Corrupt or unreadable journal entry: nothing to undo, don't crash the TUI.
+            log.warning("undo journal unreadable (%s): %s", files[-1], exc)
+            return None
 
     def apply_undo(self, snap: TurnSnapshot, workspace: Path, memory) -> None:
         for fs in reversed(snap.files):
