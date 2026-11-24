@@ -100,7 +100,7 @@ class SkillRegistry:
         if not skill:
             available = ", ".join(s.name for s in self.list()) or "(none)"
             return f"ERROR: skill '{name}' not found. Available: {available}"
-        text = skill.path.read_text(encoding="utf-8", errors="replace")
+        text = skill.path.read_text(encoding="utf-8", errors="replace") if skill.path.is_file() else ""
         header = f"# Skill: {skill.name}\n# Location: {skill.root}\n\n"
         return header + text
 
@@ -130,7 +130,11 @@ class SkillRegistry:
         repo_md = list(dest.rglob("SKILL.md"))
         repo_names = []
         for md in repo_md:
-            meta = _parse_front_matter(md.read_text(encoding="utf-8", errors="replace"))
+            try:
+                body = md.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue  # one unreadable file must not abort the whole clone
+            meta = _parse_front_matter(body)
             repo_names.append(str(meta.get("name") or md.parent.name).strip())
         count = self.discover()
         active_from_repo = [s.name for s in self.list() if str(dest) in str(s.root)]

@@ -216,7 +216,10 @@ def split_python_cmd(py: str) -> list[str]:
 def read_package_version() -> str:
     vf = ROOT / "VERSION"
     if vf.is_file():
-        return vf.read_text(encoding="utf-8").strip()
+        try:
+            return vf.read_text(encoding="utf-8").strip() or "unknown"
+        except (OSError, UnicodeDecodeError):
+            return "unknown"
     return "unknown"
 
 

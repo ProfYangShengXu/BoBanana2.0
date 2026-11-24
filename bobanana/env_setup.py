@@ -33,19 +33,30 @@ def read_env_lines(path: Path | None = None) -> list[str]:
     path = path or ENV_FILE
     if not path.is_file():
         return []
-    return path.read_text(encoding="utf-8").splitlines()
+    try:
+        return path.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError):
+        # A locked/undecodable .env must not take down the CLI; treat as empty.
+        return []
 
 
 def write_env_lines(lines: list[str], path: Path | None = None) -> None:
     path = path or ENV_FILE
-    path.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
+    try:
+        path.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
+    except OSError:
+        # Read-only dir or locked file: callers re-read and report, no crash.
+        pass
 
 
 def ensure_env_file() -> Path:
     if not ENV_EXAMPLE.is_file():
         raise FileNotFoundError(f".env.example not found at {ENV_EXAMPLE}")
     if not ENV_FILE.is_file():
-        ENV_FILE.write_text(ENV_EXAMPLE.read_text(encoding="utf-8"), encoding="utf-8")
+        try:
+            ENV_FILE.write_text(ENV_EXAMPLE.read_text(encoding="utf-8"), encoding="utf-8")
+        except OSError as exc:
+            raise OSError(f"cannot create {ENV_FILE}: {exc}") from exc
     return ENV_FILE
 
 
