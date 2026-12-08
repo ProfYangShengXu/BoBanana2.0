@@ -130,7 +130,14 @@ class PluginLoader:
             return []
 
         tools: List[StructuredTool] = []
-        for path in sorted(self.plugin_dir.iterdir()):
+        try:
+            children = sorted(self.plugin_dir.iterdir())
+        except OSError as exc:
+            msg = f"{self.plugin_dir}: {type(exc).__name__}: {exc}"
+            self.report.errors.append(msg)
+            log.warning("plugin directory scan failed: %s", msg)
+            return []
+        for path in children:
             if path.name.startswith(".") or path.name == "README.md":
                 continue
             try:

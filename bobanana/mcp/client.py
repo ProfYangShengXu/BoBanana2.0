@@ -40,7 +40,7 @@ class McpManager:
             return {}
         try:
             raw = json.loads(self.config_path.read_text(encoding="utf-8"))
-        except (json.JSONDecodeError, OSError) as exc:
+        except (json.JSONDecodeError, OSError, UnicodeDecodeError) as exc:
             self._status = f"invalid config: {exc}"
             log.warning("MCP: %s", self._status)
             return {}

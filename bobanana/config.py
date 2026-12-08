@@ -176,7 +176,8 @@ class Settings(BaseModel):
             delivery_gate_skill=_env("BOBANANA_DELIVERY_GATE_SKILL", "code-delivery-gate"),
             enable_tool_plugins=_env_bool("BOBANANA_ENABLE_TOOL_PLUGINS", True),
             tool_permission_names=[
-                p.strip() for p in (_env("BOBANANA_TOOL_PERMISSIONS", "read,write,shell,network") or "").split(",")
+                p.strip()
+                for p in (_env("BOBANANA_TOOL_PERMISSIONS", "read,write,shell,network") or "").split(",")
                 if p.strip()
             ],
             skill_dirs=skill_dirs,

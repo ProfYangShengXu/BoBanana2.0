@@ -81,4 +81,7 @@ class FileOps:
         path = self._resolve(rel_path)
         if not path.is_file():
             return 0
-        return path.read_text(encoding="utf-8", errors="replace").count("\n") + 1
+        try:
+            return path.read_text(encoding="utf-8", errors="replace").count("\n") + 1
+        except OSError:
+            return 0
