@@ -452,18 +452,23 @@ class Toolbox:
 
 def seed_plugin_directory(plugin_dir: Path) -> None:
     """Copy starter manifests into ``.bobanana/tools/`` on first run."""
-    plugin_dir.mkdir(parents=True, exist_ok=True)
-    readme = plugin_dir / "README.md"
-    if readme.exists():
+    try:
+        plugin_dir.mkdir(parents=True, exist_ok=True)
+        readme = plugin_dir / "README.md"
+        if readme.exists():
+            return
+        if not _TEMPLATES_DIR.is_dir():
+            readme.write_text(
+                "# Tool plugins\n\nDrop `*.yaml` or `*.py` (@register_tool) here.\n",
+                encoding="utf-8",
+            )
+            return
+        for item in _TEMPLATES_DIR.iterdir():
+            dest = plugin_dir / item.name
+            if item.is_file() and not dest.exists():
+                shutil.copy2(item, dest)
+    except OSError as exc:
+        # Seeding is best-effort: a read-only dir must not block app startup.
+        log.warning("plugin directory seed failed (%s): %s", plugin_dir, exc)
         return
-    if not _TEMPLATES_DIR.is_dir():
-        readme.write_text(
-            "# Tool plugins\n\nDrop `*.yaml` or `*.py` (@register_tool) here.\n",
-            encoding="utf-8",
-        )
-        return
-    for item in _TEMPLATES_DIR.iterdir():
-        dest = plugin_dir / item.name
-        if item.is_file() and not dest.exists():
-            shutil.copy2(item, dest)
     log.info("seeded plugin directory: %s", plugin_dir)
